@@ -63,3 +63,17 @@ export interface DatosDisenoSesion {
   sesionesIndividuales: SesionIndividual[];
   kpis?: string;
 }
+
+export type ProgramacionTipo = 'mensual' | 'semanal';
+
+export interface ProgramacionItem {
+  id?: string;
+  tipo: ProgramacionTipo;
+  periodo: string; // 'YYYY-MM' para mensual, 'YYYY-MM-DD' (lunes) para semanal
+  aspectos: string[];
+}
+
+export interface ProgramacionData {
+  mensual: Record<string, string[]>;
+  semanal: Record<string, string[]>;
+}

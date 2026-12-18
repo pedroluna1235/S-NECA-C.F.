@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Calendar, List, BookOpen, Users } from 'lucide-react';
+import { Calendar, List, BookOpen, Users, CalendarRange } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { Match } from '../components/MatchCard';
+import type { ProgramacionData } from '../types/sesion';
+import { fetchProgramacion, getEmptyProgramacion } from '../lib/programacion';
 import { CalendarioSesiones } from '../components/sesiones/CalendarioSesiones';
 import { HistorialSesiones } from '../components/sesiones/HistorialSesiones';
 import { HistorialAsistencia } from '../components/sesiones/HistorialAsistencia';
 import { DisenadorSesion } from '../components/sesiones/DisenadorSesion';
+import { ProgramacionSesiones } from '../components/sesiones/ProgramacionSesiones';
 
 export type Sesion = {
   id: string;
@@ -20,19 +23,24 @@ export type Sesion = {
   datos_diseno?: import('../types/sesion').DatosDisenoSesion;
 };
 
+type SesionesTab = 'calendario' | 'historial' | 'asistencia' | 'disenar' | 'programacion';
+
 export function Sesiones() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const currentTab = searchParams.get('tab') as 'calendario' | 'historial' | 'asistencia' | 'disenar' | null;
-  const activeTab = currentTab && ['calendario', 'historial', 'asistencia', 'disenar'].includes(currentTab)
-    ? currentTab
-    : 'calendario';
+  const currentTab = searchParams.get('tab') as SesionesTab | null;
+  const activeTab: SesionesTab =
+    currentTab && ['calendario', 'historial', 'asistencia', 'disenar', 'programacion'].includes(currentTab)
+      ? currentTab
+      : 'calendario';
 
-  const setActiveTab = (tab: 'calendario' | 'historial' | 'asistencia' | 'disenar') => {
+  const setActiveTab = (tab: SesionesTab) => {
     setSearchParams({ tab });
   };
 
   const [sesiones, setSesiones] = useState<Sesion[]>([]);
   const [partidos, setPartidos] = useState<Match[]>([]);
+  const [programacion, setProgramacion] = useState<ProgramacionData>(getEmptyProgramacion);
+  const [usingLocalProgramacion, setUsingLocalProgramacion] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sesionToEdit, setSesionToEdit] = useState<Sesion | null>(null);
   const [hasDraft, setHasDraft] = useState(false);
@@ -67,9 +75,10 @@ export function Sesiones() {
   const fetchSesiones = async () => {
     try {
       setLoading(true);
-      const [sesionesResponse, partidosResponse] = await Promise.all([
+      const [sesionesResponse, partidosResponse, programacionResponse] = await Promise.all([
         supabase.from('sesiones').select('*').order('fecha', { ascending: false }),
-        supabase.from('partidos').select('*, rival:equipos(*)').order('fecha', { ascending: false })
+        supabase.from('partidos').select('*, rival:equipos(*)').order('fecha', { ascending: false }),
+        fetchProgramacion(),
       ]);
 
       if (sesionesResponse.error) throw sesionesResponse.error;
@@ -77,6 +86,8 @@ export function Sesiones() {
       
       setSesiones(sesionesResponse.data || []);
       setPartidos((partidosResponse.data as Match[]) || []);
+      setProgramacion(programacionResponse.data);
+      setUsingLocalProgramacion(programacionResponse.usingLocalFallback);
     } catch (error) {
       console.error('Error fetching sesiones:', error);
     } finally {
@@ -103,10 +114,10 @@ export function Sesiones() {
       </div>
 
       {/* Tabs */}
-      <div className="bg-white dark:bg-neutral-900 p-1 rounded-xl shadow-sm border border-neutral-200 dark:border-neutral-800 inline-flex">
+      <div className="bg-white dark:bg-neutral-900 p-1 rounded-xl shadow-sm border border-neutral-200 dark:border-neutral-800 inline-flex flex-wrap gap-1">
         <button
           onClick={() => setActiveTab('calendario')}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-medium transition-all duration-200 ${
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-medium transition-all duration-200 ${
             activeTab === 'calendario'
               ? 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-500 shadow-sm'
               : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-neutral-800'
@@ -117,7 +128,7 @@ export function Sesiones() {
         </button>
         <button
           onClick={() => setActiveTab('historial')}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-medium transition-all duration-200 ${
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-medium transition-all duration-200 ${
             activeTab === 'historial'
               ? 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-500 shadow-sm'
               : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-neutral-800'
@@ -128,7 +139,7 @@ export function Sesiones() {
         </button>
         <button
           onClick={() => setActiveTab('asistencia')}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-medium transition-all duration-200 ${
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-medium transition-all duration-200 ${
             activeTab === 'asistencia'
               ? 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-500 shadow-sm'
               : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-neutral-800'
@@ -139,7 +150,7 @@ export function Sesiones() {
         </button>
         <button
           onClick={() => setActiveTab('disenar')}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-medium transition-all duration-200 relative ${
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-medium transition-all duration-200 relative ${
             activeTab === 'disenar'
               ? 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-500 shadow-sm'
               : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-neutral-800'
@@ -153,6 +164,17 @@ export function Sesiones() {
             </span>
           )}
         </button>
+        <button
+          onClick={() => setActiveTab('programacion')}
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-medium transition-all duration-200 ${
+            activeTab === 'programacion'
+              ? 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-500 shadow-sm'
+              : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-neutral-800'
+          }`}
+        >
+          <CalendarRange size={20} />
+          Programación
+        </button>
       </div>
 
       {/* Content */}
@@ -165,6 +187,7 @@ export function Sesiones() {
           <CalendarioSesiones 
             sesiones={sesiones} 
             partidos={partidos}
+            programacion={programacion}
             onSesionAdded={fetchSesiones} 
           />
         ) : activeTab === 'historial' ? (
@@ -181,6 +204,15 @@ export function Sesiones() {
               fetchSesiones();
               setActiveTab('calendario');
               setSesionToEdit(null);
+            }}
+          />
+        ) : activeTab === 'programacion' ? (
+          <ProgramacionSesiones
+            programacion={programacion}
+            usingLocalFallback={usingLocalProgramacion}
+            onProgramacionChange={(next, fallback) => {
+              setProgramacion(next);
+              setUsingLocalProgramacion(fallback);
             }}
           />
         ) : (
