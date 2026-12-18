@@ -63,7 +63,7 @@ export function MatchTabs({ match }: MatchTabsProps) {
       <div className="flex-1 overflow-y-auto p-6">
         {activeTab === 'analisis_rival' && <AnalisisRivalTab matchId={match.id} />}
         
-        {activeTab === 'pizarra_tactica' && <PizarraTacticaTab matchId={match.id} />}
+        {activeTab === 'pizarra_tactica' && <PizarraTacticaTab matchId={match.id} match={match} />}
         
         {activeTab === 'informe' && <InformeRivalTab matchId={match.id} />}
         
