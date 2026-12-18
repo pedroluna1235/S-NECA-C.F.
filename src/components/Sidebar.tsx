@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Users, Shield, CalendarDays, Menu, X, Sun, Moon, BookOpen, Eye, LogOut, ClipboardList, Target, Flag } from 'lucide-react';
+import { Users, Shield, CalendarDays, Menu, X, Sun, Moon, BookOpen, Eye, LogOut, ClipboardList, Target, Flag, Compass } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { cn } from '../lib/utils';
 import { useAuth } from '../contexts/AuthContext';
@@ -30,7 +30,8 @@ export function Sidebar() {
   const navItems = [
     { to: '/plantilla', icon: Users, label: 'Plantilla' },
     { to: '/objetivos-grupales', icon: Flag, label: 'Objetivos Grupales' },
-    { to: '/modelo-juego', icon: Target, label: 'Modelo de Juego' },
+    { to: '/modelo-de-juego', icon: Compass, label: 'Modelo de Juego' },
+    { to: '/modelo-juego', icon: Target, label: 'Contenidos a trabajar' },
     { to: '/equipos', icon: Shield, label: 'Equipos' },
     { to: '/partidos', icon: CalendarDays, label: 'Partidos' },
     { to: '/sesiones', icon: BookOpen, label: 'Sesiones' },

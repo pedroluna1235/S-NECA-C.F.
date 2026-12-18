@@ -435,7 +435,7 @@ export function ModeloJuego() {
         <div>
           <h1 className="text-3xl font-bold text-neutral-900 dark:text-white flex items-center gap-3">
             <Target className="w-8 h-8 text-red-600 dark:text-red-500" />
-            Modelo de Juego
+            Contenidos a trabajar
           </h1>
           <p className="text-neutral-600 dark:text-neutral-400 mt-1">
             Define los contenidos técnicos, tácticos y los aspectos a incidir en cada posición
