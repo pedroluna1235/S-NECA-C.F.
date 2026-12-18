@@ -131,6 +131,24 @@ const TareaCard: React.FC<TareaCardProps> = ({
             </div>
           )}
 
+          {tarea.reinicios && (
+            <div style={styles.textGray700}>
+              <span className="font-bold" style={{ fontWeight: 'bold', color: '#000000' }}>Reinicios:</span> <span style={{ color: '#111827' }}>{tarea.reinicios}</span>
+            </div>
+          )}
+
+          {tarea.puntuaciones && (
+            <div style={styles.textGray700}>
+              <span className="font-bold" style={{ fontWeight: 'bold', color: '#000000' }}>Puntuaciones:</span> <span style={{ color: '#111827' }}>{tarea.puntuaciones}</span>
+            </div>
+          )}
+
+          {tarea.referencias_atencionales && (
+            <div style={styles.textGray700}>
+              <span className="font-bold" style={{ fontWeight: 'bold', color: '#000000' }}>Ref. Atencionales:</span> <span style={{ color: '#111827' }}>{tarea.referencias_atencionales}</span>
+            </div>
+          )}
+
           {tarea.responsabilidades && (
             <div style={styles.textGray700}>
               <span className="font-bold italic" style={{ fontWeight: 'bold', fontStyle: 'italic' }}>Responsabilidades:</span> <span className="italic" style={{ fontStyle: 'italic' }}>{tarea.responsabilidades}</span>
@@ -218,6 +236,10 @@ export const PlantillaPDFSesion = React.forwardRef<HTMLDivElement, PlantillaPDFS
   ({ datos }, ref) => {
     const allTareas = datos.tareas || [];
     const totalTareas = allTareas.length;
+    const hasFooterNotes = Boolean(datos.kpis?.trim() || datos.aspectosIncidir?.trim());
+    const tecnicosMes = datos.aspectosTecnicosMes || [];
+    const psicologicosSemana = datos.aspectosPsicologicosSemana || [];
+    const hasProgramacionBar = tecnicosMes.length > 0 || psicologicosSemana.length > 0;
 
     // Si hay hasta 4 tareas, caben todas de forma compacta en 1 sola página perfecta sin cortes ni huecos:
     let page1Tareas: TareaSesion[] = [];
@@ -227,7 +249,7 @@ export const PlantillaPDFSesion = React.forwardRef<HTMLDivElement, PlantillaPDFS
     if (totalTareas <= 4) {
       page1Tareas = allTareas;
       remainingTareas = [];
-      kpisOnPage1 = Boolean(datos.kpis);
+      kpisOnPage1 = hasFooterNotes;
     } else {
       page1Tareas = allTareas.slice(0, 3);
       remainingTareas = allTareas.slice(3);
@@ -237,9 +259,9 @@ export const PlantillaPDFSesion = React.forwardRef<HTMLDivElement, PlantillaPDFS
     const compactLevel: 'normal' | 'compact' | 'very-compact' = 
       totalTareas >= 4 ? 'very-compact' : totalTareas === 3 ? 'compact' : 'normal';
 
-    // Páginas adicionales solo si hay más de 4 tareas o KPIs desbordados
+    // Páginas adicionales solo si hay más de 4 tareas o notas finales desbordadas
     const additionalPages: { tareas: TareaSesion[]; hasKpis: boolean }[] = [];
-    if (remainingTareas.length > 0 || (datos.kpis && !kpisOnPage1)) {
+    if (remainingTareas.length > 0 || (hasFooterNotes && !kpisOnPage1)) {
       if (remainingTareas.length === 0) {
         additionalPages.push({ tareas: [], hasKpis: true });
       } else {
@@ -248,7 +270,7 @@ export const PlantillaPDFSesion = React.forwardRef<HTMLDivElement, PlantillaPDFS
           const isLastChunk = i + 3 >= remainingTareas.length;
           additionalPages.push({
             tareas: chunk,
-            hasKpis: isLastChunk && Boolean(datos.kpis && !kpisOnPage1)
+            hasKpis: isLastChunk && Boolean(hasFooterNotes && !kpisOnPage1)
           });
         }
       }
@@ -383,6 +405,55 @@ export const PlantillaPDFSesion = React.forwardRef<HTMLDivElement, PlantillaPDFS
             </div>
           </div>
 
+          {/* PROGRAMACIÓN: ASPECTO TÉCNICO DEL MES Y PSICOLÓGICO DE LA SEMANA */}
+          {hasProgramacionBar && (
+            <div
+              className="border mb-2 text-xs"
+              style={{
+                display: 'grid',
+                gridTemplateColumns:
+                  tecnicosMes.length > 0 && psicologicosSemana.length > 0
+                    ? '1fr 1fr'
+                    : '1fr',
+                border: '1px solid #000000',
+                marginBottom: '8px',
+                backgroundColor: '#f0fdf4',
+              }}
+            >
+              {tecnicosMes.length > 0 && (
+                <div
+                  style={{
+                    padding: '3px 8px',
+                    borderRight: psicologicosSemana.length > 0 ? '1px solid #000000' : 'none',
+                    fontSize: '10px',
+                    lineHeight: 1.25,
+                    color: '#166534',
+                  }}
+                >
+                  <span style={{ fontWeight: 'bold', textTransform: 'uppercase', marginRight: '4px' }}>
+                    Aspecto Técnico (Mes):
+                  </span>
+                  <span style={{ fontWeight: 600 }}>{tecnicosMes.join(' · ')}</span>
+                </div>
+              )}
+              {psicologicosSemana.length > 0 && (
+                <div
+                  style={{
+                    padding: '3px 8px',
+                    fontSize: '10px',
+                    lineHeight: 1.25,
+                    color: '#166534',
+                  }}
+                >
+                  <span style={{ fontWeight: 'bold', textTransform: 'uppercase', marginRight: '4px' }}>
+                    Aspecto Psicológico (Semana):
+                  </span>
+                  <span style={{ fontWeight: 600 }}>{psicologicosSemana.join(' · ')}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* MATERIAL */}
           <div 
             className="border mb-2 text-xs" 
@@ -440,24 +511,58 @@ export const PlantillaPDFSesion = React.forwardRef<HTMLDivElement, PlantillaPDFS
                 <TareaCard key={index} tarea={tarea} isFullWidth={false} compactLevel={compactLevel} />
               ))}
               
-              {/* KPIS (si caben en página 1) */}
-              {kpisOnPage1 && datos.kpis && (
-                <div 
-                  className="border text-xs flex flex-col flex-shrink-0" 
-                  style={{ border: '1px solid #000000', fontSize: '12px', display: 'flex', flexDirection: 'column', flexShrink: 0, ...styles.borderBlack }}
+              {/* ASPECTOS A INCIDIR Y KPIS (si caben en página 1) */}
+              {kpisOnPage1 && hasFooterNotes && (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns:
+                      datos.aspectosIncidir?.trim() && datos.kpis?.trim()
+                        ? '1fr 1fr'
+                        : '1fr',
+                    gap: '6px',
+                    flexShrink: 0,
+                  }}
                 >
-                  <div 
-                    className="border-b py-0.5 px-2 font-bold text-center text-[9px]" 
-                    style={{ borderBottom: '1px solid #000000', padding: '2px 8px', fontWeight: 'bold', textAlign: 'center', fontSize: '9px', ...styles.borderBlack, ...styles.bgGray }}
-                  >
-                    KPIS
-                  </div>
-                  <div 
-                    className="p-1.5 whitespace-pre-wrap text-[10px] leading-tight" 
-                    style={{ padding: '6px', whiteSpace: 'pre-wrap', fontSize: '10px', lineHeight: 1.25, ...styles.bgWhite }}
-                  >
-                    {datos.kpis}
-                  </div>
+                  {datos.aspectosIncidir?.trim() && (
+                    <div
+                      className="border text-xs flex flex-col flex-shrink-0"
+                      style={{ border: '1px solid #000000', fontSize: '12px', display: 'flex', flexDirection: 'column', flexShrink: 0, ...styles.borderBlack }}
+                    >
+                      <div
+                        className="border-b py-0.5 px-2 font-bold text-center text-[9px]"
+                        style={{ borderBottom: '1px solid #000000', padding: '2px 8px', fontWeight: 'bold', textAlign: 'center', fontSize: '9px', backgroundColor: '#fef3c7', color: '#92400e', ...styles.borderBlack }}
+                      >
+                        ASPECTOS A INCIDIR / PRESTAR ATENCIÓN
+                      </div>
+                      <div
+                        className="p-1.5 whitespace-pre-wrap text-[10px] leading-tight"
+                        style={{ padding: '6px', whiteSpace: 'pre-wrap', fontSize: '10px', lineHeight: 1.25, ...styles.bgWhite }}
+                      >
+                        {datos.aspectosIncidir}
+                      </div>
+                    </div>
+                  )}
+
+                  {datos.kpis?.trim() && (
+                    <div
+                      className="border text-xs flex flex-col flex-shrink-0"
+                      style={{ border: '1px solid #000000', fontSize: '12px', display: 'flex', flexDirection: 'column', flexShrink: 0, ...styles.borderBlack }}
+                    >
+                      <div
+                        className="border-b py-0.5 px-2 font-bold text-center text-[9px]"
+                        style={{ borderBottom: '1px solid #000000', padding: '2px 8px', fontWeight: 'bold', textAlign: 'center', fontSize: '9px', ...styles.borderBlack, ...styles.bgGray }}
+                      >
+                        KPIS
+                      </div>
+                      <div
+                        className="p-1.5 whitespace-pre-wrap text-[10px] leading-tight"
+                        style={{ padding: '6px', whiteSpace: 'pre-wrap', fontSize: '10px', lineHeight: 1.25, ...styles.bgWhite }}
+                      >
+                        {datos.kpis}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -566,15 +671,39 @@ export const PlantillaPDFSesion = React.forwardRef<HTMLDivElement, PlantillaPDFS
                 <TareaCard key={tIdx} tarea={tarea} isFullWidth={true} compactLevel={compactLevel} />
               ))}
 
-              {/* KPIS */}
-              {page.hasKpis && datos.kpis && (
-                <div className="border text-xs flex flex-col" style={{ border: '1px solid #000000', fontSize: '12px', display: 'flex', flexDirection: 'column', ...styles.borderBlack }}>
-                  <div className="border-b py-0.5 px-2 font-bold text-center text-[10px]" style={{ borderBottom: '1px solid #000000', padding: '2px 8px', fontWeight: 'bold', textAlign: 'center', fontSize: '10px', ...styles.borderBlack, ...styles.bgGray }}>
-                    KPIS
-                  </div>
-                  <div className="p-2.5 whitespace-pre-wrap text-[11px] leading-relaxed" style={{ padding: '10px', whiteSpace: 'pre-wrap', fontSize: '11px', lineHeight: 1.625, ...styles.bgWhite }}>
-                    {datos.kpis}
-                  </div>
+              {/* ASPECTOS A INCIDIR Y KPIS */}
+              {page.hasKpis && hasFooterNotes && (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns:
+                      datos.aspectosIncidir?.trim() && datos.kpis?.trim()
+                        ? '1fr 1fr'
+                        : '1fr',
+                    gap: '8px',
+                  }}
+                >
+                  {datos.aspectosIncidir?.trim() && (
+                    <div className="border text-xs flex flex-col" style={{ border: '1px solid #000000', fontSize: '12px', display: 'flex', flexDirection: 'column', ...styles.borderBlack }}>
+                      <div className="border-b py-0.5 px-2 font-bold text-center text-[10px]" style={{ borderBottom: '1px solid #000000', padding: '2px 8px', fontWeight: 'bold', textAlign: 'center', fontSize: '10px', backgroundColor: '#fef3c7', color: '#92400e', ...styles.borderBlack }}>
+                        ASPECTOS A INCIDIR / PRESTAR ATENCIÓN
+                      </div>
+                      <div className="p-2.5 whitespace-pre-wrap text-[11px] leading-relaxed" style={{ padding: '10px', whiteSpace: 'pre-wrap', fontSize: '11px', lineHeight: 1.625, ...styles.bgWhite }}>
+                        {datos.aspectosIncidir}
+                      </div>
+                    </div>
+                  )}
+
+                  {datos.kpis?.trim() && (
+                    <div className="border text-xs flex flex-col" style={{ border: '1px solid #000000', fontSize: '12px', display: 'flex', flexDirection: 'column', ...styles.borderBlack }}>
+                      <div className="border-b py-0.5 px-2 font-bold text-center text-[10px]" style={{ borderBottom: '1px solid #000000', padding: '2px 8px', fontWeight: 'bold', textAlign: 'center', fontSize: '10px', ...styles.borderBlack, ...styles.bgGray }}>
+                        KPIS
+                      </div>
+                      <div className="p-2.5 whitespace-pre-wrap text-[11px] leading-relaxed" style={{ padding: '10px', whiteSpace: 'pre-wrap', fontSize: '11px', lineHeight: 1.625, ...styles.bgWhite }}>
+                        {datos.kpis}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

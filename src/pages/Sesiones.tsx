@@ -52,7 +52,7 @@ export function Sesiones() {
         if (raw) {
           const parsed = JSON.parse(raw);
           const d = parsed?.datos;
-          if (d && (d.cabecera?.objetivo || d.cabecera?.principios || d.tareas?.length > 0 || d.kpis)) {
+          if (d && (d.cabecera?.objetivo || d.cabecera?.principios || d.tareas?.length > 0 || d.kpis || d.aspectosIncidir)) {
             setHasDraft(true);
             return;
           }
@@ -200,6 +200,7 @@ export function Sesiones() {
           <DisenadorSesion 
             initialDatos={sesionToEdit?.datos_diseno}
             sesionIdToEdit={sesionToEdit?.id}
+            programacion={programacion}
             onSesionGuardada={() => {
               fetchSesiones();
               setActiveTab('calendario');

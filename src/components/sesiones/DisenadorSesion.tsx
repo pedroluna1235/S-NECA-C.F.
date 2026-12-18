@@ -1,11 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { supabase } from '../../lib/supabase';
-import { Loader2, Plus, Trash2, Save, ImageIcon, Calendar, Users, RotateCcw, CheckCircle2, Bookmark } from 'lucide-react';
-import type { DatosDisenoSesion, TareaSesion } from '../../types/sesion';
+import { Loader2, Plus, Trash2, Save, ImageIcon, Calendar, Users, RotateCcw, CheckCircle2, Bookmark, Target, Brain, Eye } from 'lucide-react';
+import type { DatosDisenoSesion, ProgramacionData, TareaSesion } from '../../types/sesion';
 import { PlantillaPDFSesion } from './PlantillaPDFSesion';
 import { generateAndUploadPDF } from '../../lib/pdfGenerator';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
+import { addDays, format, isValid, parseISO, startOfWeek } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 const DRAFT_STORAGE_KEY = 'seneca_sesion_diseno_draft';
 
@@ -23,8 +24,9 @@ const isDraftMeaningful = (d?: DatosDisenoSesion | null) => {
   const hasTareas = Boolean(d.tareas && d.tareas.length > 0);
   const hasIndividuales = Boolean(d.sesionesIndividuales && d.sesionesIndividuales.length > 0);
   const hasKpis = Boolean(d.kpis && d.kpis.trim().length > 0);
+  const hasAspectosIncidir = Boolean(d.aspectosIncidir && d.aspectosIncidir.trim().length > 0);
   const hasMaterial = Boolean(d.material && Object.values(d.material).some(v => typeof v === 'number' && v > 0));
-  return hasObjetivo || hasPrincipios || hasTareas || hasIndividuales || hasKpis || hasMaterial;
+  return hasObjetivo || hasPrincipios || hasTareas || hasIndividuales || hasKpis || hasAspectosIncidir || hasMaterial;
 };
 
 function saveDraftToStorage(draftData: SesionDraftData): boolean {
@@ -57,9 +59,15 @@ interface DisenadorSesionProps {
   onSesionGuardada: () => void;
   initialDatos?: DatosDisenoSesion;
   sesionIdToEdit?: string;
+  programacion?: ProgramacionData;
 }
 
-export function DisenadorSesion({ onSesionGuardada, initialDatos, sesionIdToEdit }: DisenadorSesionProps) {
+export function DisenadorSesion({
+  onSesionGuardada,
+  initialDatos,
+  sesionIdToEdit,
+  programacion = { mensual: {}, semanal: {} },
+}: DisenadorSesionProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [nuevoJugadorNombre, setNuevoJugadorNombre] = useState('');
@@ -119,8 +127,46 @@ export function DisenadorSesion({ onSesionGuardada, initialDatos, sesionIdToEdit
     tareas: [],
     jugadores: [],
     sesionesIndividuales: [],
-    kpis: ''
+    kpis: '',
+    aspectosIncidir: ''
   });
+
+  // Calcular automáticamente el aspecto técnico del mes y psicológico de la semana según la fecha elegida
+  const programacionDeFecha = useMemo(() => {
+    const fechaStr = datos.cabecera.fecha;
+    const parsed = fechaStr ? parseISO(fechaStr) : new Date();
+    const validDate = isValid(parsed) ? parsed : new Date();
+
+    const monthKey = format(validDate, 'yyyy-MM');
+    const monday = startOfWeek(validDate, { weekStartsOn: 1 });
+    const sunday = addDays(monday, 6);
+    const mondayKey = format(monday, 'yyyy-MM-dd');
+
+    const tecnicosMes =
+      programacion.mensual[monthKey] ||
+      datos.aspectosTecnicosMes ||
+      [];
+    const psicologicosSemana =
+      programacion.semanal[mondayKey] ||
+      datos.aspectosPsicologicosSemana ||
+      [];
+
+    return {
+      mesLabel: format(validDate, 'MMMM yyyy', { locale: es }),
+      semanaLabel: `Lun ${format(monday, 'd MMM', { locale: es })} – Dom ${format(sunday, 'd MMM', { locale: es })}`,
+      tecnicosMes,
+      psicologicosSemana,
+    };
+  }, [datos.cabecera.fecha, datos.aspectosTecnicosMes, datos.aspectosPsicologicosSemana, programacion]);
+
+  const datosConProgramacion = useMemo<DatosDisenoSesion>(
+    () => ({
+      ...datos,
+      aspectosTecnicosMes: programacionDeFecha.tecnicosMes,
+      aspectosPsicologicosSemana: programacionDeFecha.psicologicosSemana,
+    }),
+    [datos, programacionDeFecha.tecnicosMes, programacionDeFecha.psicologicosSemana]
+  );
 
   useEffect(() => {
     const fetchJugadores = async () => {
@@ -298,7 +344,8 @@ export function DisenadorSesion({ onSesionGuardada, initialDatos, sesionIdToEdit
         tareas: [],
         jugadores: datos.jugadores.map(j => ({ ...j, disponible: !isHiddenPlayer(j.nombre) })),
         sesionesIndividuales: [],
-        kpis: ''
+        kpis: '',
+        aspectosIncidir: ''
       });
       setLastSavedText('');
       setIsDirty(false);
@@ -314,6 +361,10 @@ export function DisenadorSesion({ onSesionGuardada, initialDatos, sesionIdToEdit
       equipos: '',
       descripcion: '',
       variables: '',
+      reinicios: '',
+      puntuaciones: '',
+      referencias_atencionales: '',
+      responsabilidades: '',
       roles: '',
       reflexion: '',
       objetivo_individual: '',
@@ -393,7 +444,7 @@ export function DisenadorSesion({ onSesionGuardada, initialDatos, sesionIdToEdit
             fecha: datos.cabecera.fecha,
             titulo: titulo,
             pdf_url: pdfUrl,
-            datos_diseno: datos
+            datos_diseno: datosConProgramacion
           })
           .eq('id', sesionIdToEdit);
         error = updateError;
@@ -405,7 +456,7 @@ export function DisenadorSesion({ onSesionGuardada, initialDatos, sesionIdToEdit
             titulo: titulo,
             pdf_url: pdfUrl,
             observaciones: 'Sesión diseñada automáticamente',
-            datos_diseno: datos
+            datos_diseno: datosConProgramacion
           }]);
         error = insertError;
       }
@@ -583,6 +634,86 @@ export function DisenadorSesion({ onSesionGuardada, initialDatos, sesionIdToEdit
              <input type="text" value={datos.cabecera.microcicloNum} onChange={e => setDatos(d => ({...d, cabecera: {...d.cabecera, microcicloNum: e.target.value}}))} className="w-full p-2 border rounded-lg dark:bg-neutral-950 dark:border-neutral-800" />
           </div>
         </div>
+
+        {/* PROGRAMACIÓN AUTOMÁTICA DE LA FECHA: ASPECTO TÉCNICO DEL MES Y PSICOLÓGICO DE LA SEMANA */}
+        <div className="mt-5 pt-5 border-t border-neutral-100 dark:border-neutral-800 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-4 rounded-xl bg-green-50/70 dark:bg-green-500/10 border border-green-200 dark:border-green-500/30">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-green-700 dark:text-green-400 flex items-center gap-1.5">
+                <Target size={15} />
+                Aspecto Técnico del Mes
+              </span>
+              <span className="text-[11px] font-medium text-green-700/75 dark:text-green-400/75 capitalize">
+                {programacionDeFecha.mesLabel}
+              </span>
+            </div>
+            {programacionDeFecha.tecnicosMes.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {programacionDeFecha.tecnicosMes.map((aspecto, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs sm:text-sm font-semibold bg-white/80 dark:bg-green-500/15 text-green-800 dark:text-green-300 border border-green-200 dark:border-green-500/30"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
+                    {aspecto}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs italic text-green-800/60 dark:text-green-400/60">
+                Sin aspectos técnicos definidos en Programación para este mes.
+              </p>
+            )}
+          </div>
+
+          <div className="p-4 rounded-xl bg-green-50/70 dark:bg-green-500/10 border border-green-200 dark:border-green-500/30">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-green-700 dark:text-green-400 flex items-center gap-1.5">
+                <Brain size={15} />
+                Aspecto Psicológico de la Semana
+              </span>
+              <span className="text-[11px] font-medium text-green-700/75 dark:text-green-400/75 capitalize">
+                {programacionDeFecha.semanaLabel}
+              </span>
+            </div>
+            {programacionDeFecha.psicologicosSemana.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {programacionDeFecha.psicologicosSemana.map((aspecto, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs sm:text-sm font-semibold bg-white/80 dark:bg-green-500/15 text-green-800 dark:text-green-300 border border-green-200 dark:border-green-500/30"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
+                    {aspecto}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs italic text-green-800/60 dark:text-green-400/60">
+                Sin aspectos psicológicos definidos en Programación para esta semana.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ASPECTOS EN LOS QUE INCIDIR O PRESTAR ATENCIÓN */}
+      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 shadow-sm border border-neutral-200 dark:border-neutral-800">
+        <div className="mb-3">
+          <h3 className="text-xl font-bold flex items-center gap-2">
+            <Eye className="text-amber-500" /> Aspectos en los que incidir / prestar atención
+          </h3>
+          <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+            Anota detalles clave, consignas o focos de atención prioritarios para esta sesión.
+          </p>
+        </div>
+        <textarea
+          value={datos.aspectosIncidir || ''}
+          onChange={e => setDatos(d => ({ ...d, aspectosIncidir: e.target.value }))}
+          placeholder="Ej: Perfilaciones previas antes de recibir, comunicación entre centrales y pivote, velocidad tras recuperación..."
+          rows={3}
+          className="w-full p-3 border rounded-xl dark:bg-neutral-950 dark:border-neutral-800 resize-y focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all text-sm"
+        />
       </div>
 
       {/* SESIÓN INDIVIDUAL */}
@@ -699,7 +830,7 @@ export function DisenadorSesion({ onSesionGuardada, initialDatos, sesionIdToEdit
                     <textarea value={tarea.descripcion} onChange={e => updateTarea(index, 'descripcion', e.target.value)} rows={3} className="w-full p-2 border rounded-lg dark:bg-neutral-950 dark:border-neutral-800 resize-y"></textarea>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium mb-1">Equipos</label>
                       <input type="text" value={tarea.equipos} onChange={e => updateTarea(index, 'equipos', e.target.value)} placeholder="Ej: 4vs4 + 2 comodines" className="w-full p-2 border rounded-lg dark:bg-neutral-950 dark:border-neutral-800" />
@@ -708,6 +839,22 @@ export function DisenadorSesion({ onSesionGuardada, initialDatos, sesionIdToEdit
                       <label className="block text-sm font-medium mb-1">Variables</label>
                       <input type="text" value={tarea.variables} onChange={e => updateTarea(index, 'variables', e.target.value)} placeholder="Ej: A 2 toques, sin comodín..." className="w-full p-2 border rounded-lg dark:bg-neutral-950 dark:border-neutral-800" />
                     </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium mb-1">Reinicios</label>
+                      <input type="text" value={tarea.reinicios || ''} onChange={e => updateTarea(index, 'reinicios', e.target.value)} placeholder="Ej: Saque de portero, balón desde banda..." className="w-full p-2 border rounded-lg dark:bg-neutral-950 dark:border-neutral-800" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium mb-1">Puntuaciones</label>
+                      <input type="text" value={tarea.puntuaciones || ''} onChange={e => updateTarea(index, 'puntuaciones', e.target.value)} placeholder="Ej: Gol tras robo x2, 10 pases = 1 pto..." className="w-full p-2 border rounded-lg dark:bg-neutral-950 dark:border-neutral-800" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Referencias Atencionales</label>
+                    <input type="text" value={tarea.referencias_atencionales || ''} onChange={e => updateTarea(index, 'referencias_atencionales', e.target.value)} placeholder="Ej: Orientación del rival, espacio a la espalda del lateral..." className="w-full p-2 border rounded-lg dark:bg-neutral-950 dark:border-neutral-800" />
                   </div>
 
                   <div>
@@ -884,7 +1031,7 @@ export function DisenadorSesion({ onSesionGuardada, initialDatos, sesionIdToEdit
       </div>
 
       {/* COMPONENTE OCULTO PARA EL PDF */}
-      <PlantillaPDFSesion ref={pdfContainerRef} datos={datos} />
+      <PlantillaPDFSesion ref={pdfContainerRef} datos={datosConProgramacion} />
       
     </div>
   );

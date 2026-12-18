@@ -12,6 +12,9 @@ export interface TareaSesion {
   equipos: string;
   descripcion: string;
   variables: string;
+  reinicios?: string;
+  puntuaciones?: string;
+  referencias_atencionales?: string;
   responsabilidades?: string;
   roles: string;
   reflexion: string;
@@ -62,6 +65,9 @@ export interface DatosDisenoSesion {
   jugadores: JugadorSesion[];
   sesionesIndividuales: SesionIndividual[];
   kpis?: string;
+  aspectosIncidir?: string;
+  aspectosTecnicosMes?: string[];
+  aspectosPsicologicosSemana?: string[];
 }
 
 export type ProgramacionTipo = 'mensual' | 'semanal';
